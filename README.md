@@ -53,7 +53,7 @@ MapApi
 MapEngine
 	•	Internal orchestration layer
 	•	Translates MapApi calls into engine actions
-	•	No OpenLayers imports
+	•	An interface only. It uses OpenLayers types, but contains no map logic
 	•	Makes it possible to swap rendering engines in the future
 
 OlMapEngine
@@ -74,23 +74,34 @@ Why this design?
 ## Internal structure
 ```bash
 src/
-├─ api/                 # Public types & events (no OpenLayers imports)
-│  ├─ types.ts
-│  ├─ events.ts
+├─ api/
+│  ├─ MapAPI.ts         # Public facade, exported as NbicMapComponent
+│  ├─ types.ts          # Public types
+│  ├─ events.ts         # Public events
+│  ├─ config.schema.ts  # Validates the config passed to createMap
+│  └─ config-loader.ts  # Adds the sources and layers from the config
 │
 ├─ core/
-│  ├─ MapApi.ts         # Public facade
-│  ├─ MapEngine.ts     # Internal engine interface
-│
+│  ├─ MapEngine.ts      # Internal engine interface
+│  ├─ projections.ts    # UTM projections and their valid extents
+│  ├─ geojson/          # GeoJSON builders
+│  ├─ place-search/     # Geonorge place search
+│  ├─ registry/         # Shared sources that layers refer to by id
+│  ├─ state/            # Event emitter
 │  └─ ol/
 │     ├─ OlMapEngine.ts
-│     ├─ adapters/     # Layer / source / style adapters
-│     ├─ interactions/ # Draw, Hover, Select controllers
-│     ├─ layers/       # LayerRegistry, base-layer logic
-│     ├─ utils/        # Geometry, extent, projection helpers
+│     ├─ adapters/      # Layer / source / style adapters
+│     ├─ controls/      # Map controls
+│     ├─ geo/           # Geolocation
+│     ├─ interactions/  # Draw and hover
+│     ├─ layers/        # LayerRegistry, base-layer logic
+│     ├─ select/        # Feature selection
+│     ├─ utils/         # Geometry, coordinate and picking helpers
+│     └─ zoom/          # Zoom and ground resolution
 │
 ├─ presets/             # Predefined layers & sources (WMTS, base maps)
-│
+├─ tokens/              # Norge i bilder token handling
+├─ factory.ts           # createMap
 └─ index.ts             # Public entry point
 ```
 
@@ -112,9 +123,10 @@ npm run build
 npm run test
 npm run test:watch
 ```
-### Lint and format
+### Lint and type check
 ```bash
 npm run lint
+npm run typecheck
 ```
 
 ## 🧪 Playground (local testing)
@@ -126,16 +138,21 @@ npm run dev
 ```
 
 ## 📖 Usage
-### Install via npm (once published):
+### Install via npm
 ```bash
-npm install nbic-map-component
+npm install @artsdatabanken/nbic-map-component
+```
+Include the OpenLayers styles in the app, for example in the global stylesheet:
+```css
+@import 'ol/ol.css';
 ```
 ### Basic usage in Angular
-```bash
-import { NbicMapComponent, MapEvents } from 'nbic-map-component';
+```ts
+import { MapEvents, NbicMapComponent, nbicMapPresets } from '@artsdatabanken/nbic-map-component';
 import { AfterViewInit, Component, ElementRef, OnDestroy, ViewChild } from '@angular/core';
 
-export class AppComponent implements AfterViewInit {
+@Component({ selector: 'app-root', templateUrl: './app.component.html', styleUrl: './app.component.css' })
+export class AppComponent implements AfterViewInit, OnDestroy {
   @ViewChild('mapEl', { static: true }) mapEl!: ElementRef<HTMLDivElement>;
   private map!: InstanceType<typeof NbicMapComponent>;
 
@@ -151,18 +168,22 @@ export class AppComponent implements AfterViewInit {
         });
 
     this.map.on(MapEvents.Ready, () => {
-          this.mapReadyAction.next(true);
+          this.map.addLayer(nbicMapPresets.topografiskBaseLayer);
           this.map.activateHoverInfo();
         });
+  }
+
+  ngOnDestroy(): void {
+    this.map.destroy();
   }
 }
 ```
 ### html
-```bash
+```html
 <div #mapEl class="map"></div>
 ```
 ### css
-```bash
+```css
 .map {
     height: 60vh;
     width: 100%;
