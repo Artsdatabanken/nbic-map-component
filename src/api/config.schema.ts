@@ -14,6 +14,7 @@ export const MapConfigSchema = z.object({
     zoom: z.number(),
     minZoom: z.number().optional(),
     maxZoom: z.number(),
+    enableRotation: z.boolean().optional(),
 
     size: z.enum(['Large', 'Small'] as const).optional(),
     tabIndex: z.number().int().optional(),    

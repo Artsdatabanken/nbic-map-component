@@ -80,6 +80,7 @@ export interface MapInit {
     enableDefaults?: boolean;    // default controls/interactions
     minZoom?: number;
     maxZoom?: number;
+    enableRotation?: boolean;    // false keeps the map facing north (default = true)
     controls?: ControlInit;
 }
 

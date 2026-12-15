@@ -164,6 +164,7 @@ export class AppComponent implements AfterViewInit, OnDestroy {
           zoom: 4,
           minZoom: 1,
           maxZoom: 18,
+          enableRotation: false,            // Keep the map facing north. Rotation is on by default
           controls: { scaleLine: true, fullscreen: true, geolocation: true, zoom: true, attribution: true },
         });
 

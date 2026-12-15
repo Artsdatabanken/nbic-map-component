@@ -13,6 +13,7 @@ export function createMap(target: string | HTMLElement, rawConfig: unknown) {
         zoom: cfg.zoom,
         minZoom: cfg.minZoom,
         maxZoom: cfg.maxZoom,
+        enableRotation: cfg.enableRotation,
         controls: cfg.controls,
     });
 
