@@ -1,4 +1,5 @@
-import { z } from 'zod';
+// A namespace import lets bundlers drop the parts of zod that are not used, such as the translations
+import * as z from 'zod';
 
 const SourceRefSchema = z.object({ ref: z.string().min(1) });
 const InlineSourceSchema = z.object({
