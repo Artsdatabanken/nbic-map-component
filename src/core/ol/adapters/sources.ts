@@ -37,7 +37,7 @@ export function resolveOlSource(
 export function toOlSource(def: SourceDef): OlSource {
     switch (def.type) {
         case 'osm':
-            return new OSM();
+            return new OSM({ referrerPolicy: 'strict-origin-when-cross-origin' });
 
         case 'xyz': {
             const opts: XYZDefOptions = def.options;
