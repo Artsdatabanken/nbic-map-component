@@ -4,18 +4,29 @@ pool:
   vmImage: 'windows-latest'
 
 steps:
-- task: NodeTool@0
+- task: UseNode@1
   inputs:
-    versionSpec: '20.x'   # choose your Node.js version
+    version: '24.x'
   displayName: 'Install Node.js'
 
 - checkout: self
 
-- script: |
-    npm install
-    npm run build
-    npm pack
-  displayName: 'Build and package npm module'
+# Keep one npm command per step. npm is a batch file on Windows, so a multi-line
+# script stops after the first npm command without failing.
+- script: npm ci
+  displayName: 'Install dependencies'
+
+- script: npm run lint
+  displayName: 'Lint'
+
+- script: npm test
+  displayName: 'Test'
+
+- script: npm run build
+  displayName: 'Build'
+
+- script: npm pack
+  displayName: 'Package npm module'
 
 # Publish to Azure Artifacts feed. Disabled: releases are published manually to npmjs (see npm_publish.md).
 # - task: Npm@1
