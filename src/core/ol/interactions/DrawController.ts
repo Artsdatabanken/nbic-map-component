@@ -20,12 +20,14 @@ import type { EventsKey } from 'ol/events';
 
 import type { DrawOptions, DrawStyleOptions, DrawExportOptions, DrawImportOptions, EnableEditingOptions } from '../../../api/types';
 import type { Feature as GJFeature, Geometry as GJGeometry } from 'geojson';
-import buffer from '@turf/buffer';
 import type { StyleLike } from 'ol/style/Style';
 import { Style, Circle as CircleStyle, Fill, Stroke } from 'ol/style';
 import { LineString, Polygon, MultiLineString, MultiPolygon } from 'ol/geom';
 import type { Coordinate } from 'ol/coordinate';
 import { getUid } from 'ol/util';
+
+/** Loads the buffer library when it is needed. It is large, and most apps never draw buffers. */
+const loadBufferLibrary = () => import('@turf/buffer');
 
 function mapKindToDraw(
     kind: import('../../../api/types').DrawKind
@@ -273,12 +275,18 @@ export class DrawController {
     ): Promise<OlFeature<Geometry> | null> {
         if (!this.map) return null;
         const viewProj = String(this.map.getView().getProjection().getCode());
+        const library = await loadBufferLibrary().catch((err: unknown) => {
+            this.events.emit('error', { scope: 'buffer', message: `Could not load the buffer library: ${String(err)}`, detail: err });
+            return null;
+        });
+        if (!library) return null;
+
         const gj: GJFeature<GJGeometry> = this.fmt.writeFeatureObject(feature, {
             dataProjection: 'EPSG:4326',
             featureProjection: viewProj,
         });
         const turfOpts = { units: opts.units ?? 'meters', steps: opts.steps ?? 64 } as const;
-        const buffered = buffer(gj, opts.distance, turfOpts);
+        const buffered = library.buffer(gj, opts.distance, turfOpts);
         if (!buffered) return null;
         const out = this.fmt.readFeature(buffered as GJFeature<GJGeometry>, {
             dataProjection: 'EPSG:4326',
@@ -290,6 +298,9 @@ export class DrawController {
     // ————— public API —————
     async start(opts: DrawOptions) {        
         if (!this.map) return;
+        // Start loading now, so the library is ready when the shape is finished. turfBufferFeature reports failures.
+        if (opts.buffer) loadBufferLibrary().catch(() => {});
+
         const drawParams = mapKindToDraw(opts.kind);
         this.ensureLayer();
         this.stop(); // remove old interactions first
@@ -444,7 +455,8 @@ export class DrawController {
                         units: params.units ?? 'meters',
                         steps: params.steps ?? 64,
                     });
-                    if (!buffered) return;
+                    // Picking may have ended while the library was loading
+                    if (!buffered || !moveKey) return;
 
                     buffered.set('nbic:style', previewStyle);
                     buffered.setStyle(makeDrawStyle(previewStyle));
