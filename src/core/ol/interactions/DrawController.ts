@@ -200,7 +200,7 @@ export class DrawController {
         this.vertexSrc = new VectorSource<OlFeature<Point>>();
         this.vertexLayer = new VectorLayer({
             source: this.vertexSrc,
-            properties: { 'nbic:role': 'draw-vertices' },
+            properties: { 'nbic:role': 'draw-vertices', id: 'draw-vertices-layer' },
             zIndex: 9001,
             style: this.makeVertexStyle(styleOpts),
             updateWhileInteracting: true,
