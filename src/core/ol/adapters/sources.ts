@@ -4,7 +4,7 @@ import OSM from 'ol/source/OSM';
 import XYZ from 'ol/source/XYZ';
 import WMTS from 'ol/source/WMTS';
 import VectorSource from 'ol/source/Vector';
-import type { Feature, ImageTile } from 'ol';
+import type { Feature } from 'ol';
 import GeoJSON from 'ol/format/GeoJSON';
 import { makeGridFromExtent } from './wmts-grid';
 import { createWfsVectorSource } from './wfs-loader';

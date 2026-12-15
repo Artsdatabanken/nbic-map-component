@@ -251,7 +251,6 @@ export function createWfsVectorSource(
             if (features.length) {
                 source.addFeatures(features);
             } else {
-                // eslint-disable-next-line no-console
                 console.warn('[WFS] Parsed 0 features', {
                     url: r2.url,
                     featureNS: dft.featureNS,
@@ -261,7 +260,6 @@ export function createWfsVectorSource(
                 });
             }
         } catch (err) {
-            // eslint-disable-next-line no-console
             console.error('WFS loader error', err);
         }
     });
