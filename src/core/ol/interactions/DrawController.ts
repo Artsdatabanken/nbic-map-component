@@ -18,16 +18,20 @@ import { unByKey } from 'ol/Observable';
 import { listen } from 'ol/events';
 import type { EventsKey } from 'ol/events';
 
-import type { DrawOptions, DrawStyleOptions, DrawExportOptions, DrawImportOptions, EnableEditingOptions } from '../../../api/types';
+import type { BufferUnits, DrawOptions, DrawStyleOptions, DrawExportOptions, DrawImportOptions, EnableEditingOptions } from '../../../api/types';
 import type { Feature as GJFeature, Geometry as GJGeometry } from 'geojson';
 import type { StyleLike } from 'ol/style/Style';
 import { Style, Circle as CircleStyle, Fill, Stroke } from 'ol/style';
 import { LineString, Polygon, MultiLineString, MultiPolygon } from 'ol/geom';
 import type { Coordinate } from 'ol/coordinate';
 import { getUid } from 'ol/util';
+import { transform } from 'ol/proj';
+import { getDistance } from 'ol/sphere';
 
 /** Loads the buffer library when it is needed. It is large, and most apps never draw buffers. */
 const loadBufferLibrary = () => import('@turf/buffer');
+
+const METERS_PER_UNIT: Record<BufferUnits, number> = { meters: 1, kilometers: 1000, miles: 1609.344, feet: 0.3048 };
 
 function mapKindToDraw(
     kind: import('../../../api/types').DrawKind
@@ -427,16 +431,13 @@ export class DrawController {
                 const THROTTLE_MS = 90;
                 let lastRun = 0;
 
-                const distanceToGeometry = (px: [number, number]) => {
-                    if (gType === 'Point') {
-                        const c = (g as Point).getCoordinates() as [number, number];
-                        const dx = px[0] - c[0], dy = px[1] - c[1];
-                        return Math.sqrt(dx * dx + dy * dy);
-                    }
-                    const closest = g.getClosestPoint(px) as [number, number];
-                    const dx = px[0] - closest[0], dy = px[1] - closest[1];
-                    return Math.sqrt(dx * dx + dy * dy);
-                };
+                const units = params.units ?? 'meters';
+                const viewProj = this.map.getView().getProjection();
+                const toLonLat = (c: Coordinate) => transform(c, viewProj, 'EPSG:4326');
+
+                // Distance on the ground in the chosen unit. Map units are not metres on the ground in every projection.
+                const distanceToGeometry = (pointer: Coordinate) =>
+                    getDistance(toLonLat(g.getClosestPoint(pointer)), toLonLat(pointer)) / METERS_PER_UNIT[units];
 
                 // Pause editing while picking
                 this.modify?.setActive(false);
@@ -446,13 +447,12 @@ export class DrawController {
                     const now = performance.now();
                     if (now - lastRun < THROTTLE_MS) return;
                     lastRun = now;
-                    const dist = distanceToGeometry(evt.coordinate as [number, number]);
+                    const dist = distanceToGeometry(evt.coordinate);
                     if (dist <= 0) return;
-                    lastDist = dist;
 
                     const buffered = await this.turfBufferFeature(f, {
                         distance: dist,
-                        units: params.units ?? 'meters',
+                        units,
                         steps: params.steps ?? 64,
                     });
                     // Picking may have ended while the library was loading
@@ -463,6 +463,7 @@ export class DrawController {
 
                     if (preview) this.source!.removeFeature(preview);
                     preview = buffered;
+                    lastDist = dist;
                     this.source!.addFeature(preview);
                 });
                 const pointerDownListener = listen(this.map,'pointerdown', () => finalize());
@@ -476,7 +477,7 @@ export class DrawController {
                     detach();
                     if (preview) {
                         if (params.replaceOriginal) this.source!.removeFeature(f);                        
-                        this.events.emit('buffer:created', { baseFeature: f, bufferFeature: preview, distance: lastDist, units: params.units ?? 'meters' });
+                        this.events.emit('buffer:created', { baseFeature: f, bufferFeature: preview, distance: lastDist, units });
                         preview = null;
                     }                    
                     this.stop();
