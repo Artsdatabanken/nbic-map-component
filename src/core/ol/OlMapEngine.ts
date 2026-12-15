@@ -1,7 +1,7 @@
 // src/core/ol/OlMapEngine.ts
 import type BaseLayer from 'ol/layer/Base';
 import { Emitter } from '../state/store';
-import { MapEventMap } from '../../api/events';
+import type { MapEventMap, PointerClickFeature } from '../../api/events';
 import { MapEngine } from '../MapEngine';
 import OlMap from 'ol/Map';  
 import type {
@@ -107,8 +107,7 @@ export function createOlEngine(events: Emitter<MapEventMap>): MapEngine {
 
             map.on('singleclick', (evt) => {
                 if (!map) return;
-                type ClickFeature = { feature: Feature<Geometry>; layer: BaseLayer; featureId: string; layerId: string; properties?: Record<string, unknown> };
-                const features: ClickFeature[] = [];
+                const features: PointerClickFeature[] = [];
                 map.forEachFeatureAtPixel(
                     evt.pixel,
                     (f, l) => {
@@ -116,7 +115,7 @@ export function createOlEngine(events: Emitter<MapEventMap>): MapEngine {
                         features.push({
                             feature: f as Feature<Geometry>,
                             layer: l as BaseLayer,
-                            featureId: f.getId() as string,
+                            featureId: f.getId(),
                             layerId: (l as BaseLayer).get('id') as string,
                             properties: f.getProperties(),
                         });
@@ -125,7 +124,7 @@ export function createOlEngine(events: Emitter<MapEventMap>): MapEngine {
                     { hitTolerance: 5, layerFilter: isPickableLayer }
                 );                
                 const clickCoordinate = evt.coordinate as Coordinate;
-                events.emit('pointer:click', features.length ? { features, clickCoordinate } : { clickCoordinate, features: null });
+                events.emit('pointer:click', { features: features.length ? features : null, clickCoordinate });
             });
         },
 

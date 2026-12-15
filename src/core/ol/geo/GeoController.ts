@@ -27,7 +27,7 @@ export class GeoController {
         this.src = new VectorSource();
         this.layer = new VectorLayer({
             source: this.src,
-            properties: { 'nbic:role': 'geolocation' },
+            properties: { 'nbic:role': 'geolocation', id: 'geolocation-layer' },
             zIndex: 9998,
             style: (f) => {
                 const g = f.getGeometry();

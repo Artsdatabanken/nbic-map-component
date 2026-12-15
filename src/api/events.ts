@@ -7,6 +7,16 @@ import type { Geometry } from 'ol/geom';
 import type { Type } from 'ol/geom/Geometry';
 import { Coordinate } from 'ol/coordinate';
 
+/** A feature that was hit by a click on the map. */
+export interface PointerClickFeature {
+    feature: Feature;
+    layer: BaseLayer;
+    layerId: string;
+    /** Missing when the feature has no id. */
+    featureId?: string | number;
+    properties: Record<string, unknown>;
+}
+
 export type MapEventMap = {
     ready: void;
     destroy: void;
@@ -14,7 +24,8 @@ export type MapEventMap = {
     'layer:added': { layerId: string };
     'layer:removed': { layerId: string };
     'pointer:move': { coordinate: MapCoord };
-    'pointer:click': { features: { feature: Feature; layer: BaseLayer }[], clickCoordinate: Coordinate } | { clickCoordinate: Coordinate, features: null};
+    /** `features` is null when no feature was hit. */
+    'pointer:click': { features: PointerClickFeature[] | null; clickCoordinate: Coordinate };
     'extent:changed': {
         extent: Extent;
     };
