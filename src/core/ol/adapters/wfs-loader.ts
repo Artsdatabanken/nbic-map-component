@@ -1,7 +1,7 @@
 // src/core/ol/adapters/wfs-loader.ts
 import type { WFSDefOptions } from '../../../api/types';
 import type { Extent } from 'ol/extent';
-import { bbox as bboxStrategy } from 'ol/loadingstrategy';
+import { all as allStrategy, bbox as bboxStrategy } from 'ol/loadingstrategy';
 import VectorSource from 'ol/source/Vector';
 import GeoJSON from 'ol/format/GeoJSON';
 import GML32 from 'ol/format/GML32';
@@ -32,14 +32,15 @@ function zoomFromResolution(resolution: number, projectionLike: ProjectionLike):
     return Number.isFinite(zoom) ? zoom : 0;
 }
 
-/** Strategy that returns [] until zoom >= minZoom, then delegates to bboxStrategy */
-function zoomGatedBboxStrategy(minZoom?: number) {
+/** Strategy that returns [] until zoom >= minZoom, then loads everything once or by map area */
+function zoomGatedStrategy(strategy: WFSDefOptions['strategy'], minZoom?: number) {
+    const load = strategy === 'all' ? allStrategy : bboxStrategy;
     return (extent: Extent, resolution: number, projection: ProjectionLike): Extent[] => {
         if (typeof minZoom === 'number') {
             const z = zoomFromResolution(resolution, projection);
             if (z < minZoom) return [];
         }
-        return bboxStrategy(extent, resolution);
+        return load(extent, resolution);
     };
 }
 
@@ -56,10 +57,10 @@ function toServerExtent(extent: Extent, mapProj: Projection, serverProj: Project
     return transformExtent(clipped, mapProj, serverProj, 8);
 }
 
-/** Build a GetFeature URL for either JSON or GML */
+/** Build a GetFeature URL for either JSON or GML. Without an extent it asks for all features. */
 function buildGetFeatureUrl(
     o: WFSDefOptions & ZoomGateOptions,
-    extent: Extent,
+    extent: Extent | undefined,
     srsName: string,
     format: 'json' | 'gml'
 ): string {
@@ -74,7 +75,7 @@ function buildGetFeatureUrl(
     } as Record<string, string>);
 
     // BBOX=minx,miny,maxx,maxy,CRS
-    qp.set('bbox', `${extent.join(',')},${srsName}`);
+    if (extent) qp.set('bbox', `${extent.join(',')},${srsName}`);
 
     if (format === 'json') {
         qp.set('outputFormat', o.outputFormat ?? 'application/json');
@@ -82,10 +83,11 @@ function buildGetFeatureUrl(
         qp.set('outputFormat', o.outputFormat ?? 'text/xml; subtype=gml/3.2.1');
     }
 
-    // If caller didn’t pass maxFeatures, still provide a reasonable count for WFS 2.0.0
+    // If caller didn’t pass maxFeatures, still provide a reasonable count for WFS 2.0.0.
+    // Not when asking for all features, since that would silently leave some out.
     if (is20) {
-        const count = o.maxFeatures ?? o.pageSizeDefault ?? 2000;
-        qp.set('count', String(count));
+        const count = o.maxFeatures ?? o.pageSizeDefault ?? (extent ? 2000 : undefined);
+        if (count !== undefined) qp.set('count', String(count));
     } else if (o.maxFeatures) {
         qp.set('maxFeatures', String(o.maxFeatures));
     }
@@ -174,7 +176,7 @@ export function createWfsVectorSource(opts: WFSDefOptions & ZoomGateOptions) {
 
     const source = new VectorSource<Feature<Geometry>>({
         // Gate at the strategy level so OL re-calls the loader automatically when zoom crosses the gate.
-        strategy: zoomGatedBboxStrategy(opts.minZoomToLoad),
+        strategy: zoomGatedStrategy(opts.strategy, opts.minZoomToLoad),
     });
 
     const load = async (
@@ -188,7 +190,8 @@ export function createWfsVectorSource(opts: WFSDefOptions & ZoomGateOptions) {
 
         const tryOnce = async (fmt: 'json' | 'gml') => {
             if (!serverProj) throw new Error(`Unknown projection '${srs}' in srsName`);
-            const url = buildGetFeatureUrl(opts, toServerExtent(extent, proj, serverProj), srs, fmt);
+            const bbox = opts.strategy === 'all' ? undefined : toServerExtent(extent, proj, serverProj);
+            const url = buildGetFeatureUrl(opts, bbox, srs, fmt);
             const resp = await fetch(url, { headers: opts.headers });
             const text = await resp.text();
             const ct = resp.headers.get('content-type') ?? '';
