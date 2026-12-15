@@ -19,6 +19,9 @@ steps:
 - script: npm run lint
   displayName: 'Lint'
 
+- script: npm run typecheck
+  displayName: 'Typecheck'
+
 - script: npm test
   displayName: 'Test'
 

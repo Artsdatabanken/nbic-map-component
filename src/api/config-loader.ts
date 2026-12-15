@@ -24,10 +24,10 @@ export function initMapFromConfig(map: MapAPI, rawJson: unknown) {
 
     // Add layers if provided
     cfg.layers?.forEach(layer => {
-        // Build SourceInput (either {ref} or inline def)
+        // Resolve a {ref} to the source registered above, or build an inline def
         const source: SourceInput =
             'ref' in layer.source
-                ? { ref: layer.source.ref as unknown as string }
+                ? SourceRegistry.get(layer.source.ref)
                 : (() => 
                     {
                     switch (layer.source.type) {

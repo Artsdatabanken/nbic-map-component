@@ -6,7 +6,9 @@ import VectorSource from 'ol/source/Vector';
 import GeoJSON from 'ol/format/GeoJSON';
 import GML32 from 'ol/format/GML32';
 import GML3 from 'ol/format/GML3';
-import type { ProjectionLike } from 'ol/proj';
+import type { Feature } from 'ol';
+import type { Geometry } from 'ol/geom';
+import type { Projection, ProjectionLike } from 'ol/proj';
 import { get as getProjection } from 'ol/proj';
 import { getWidth } from 'ol/extent';
 
@@ -159,12 +161,17 @@ export function createWfsVectorSource(
 ) {
     const preferJson = !opts.outputFormat || /json/i.test(opts.outputFormat);
 
-    const source = new VectorSource({
+    const source = new VectorSource<Feature<Geometry>>({
         // Gate at the strategy level so OL re-calls the loader automatically when zoom crosses the gate.
         strategy: zoomGatedBboxStrategy(opts.minZoomToLoad),
     });
 
-    source.setLoader(async (extent, _resolution, proj) => {
+    const load = async (
+        extent: Extent,
+        proj: Projection,
+        success?: (features: Feature<Geometry>[]) => void,
+        failure?: () => void
+    ) => {
         const srs = opts.srsName ?? String(proj ?? viewProjection);
 
         const tryOnce = async (fmt: 'json' | 'gml') => {
@@ -188,6 +195,7 @@ export function createWfsVectorSource(
                         featureProjection: String(proj ?? viewProjection),
                     }).readFeatures(r.text);
                     source.addFeatures(features);
+                    success?.(features);
                     return;
                 }
                 // else: fall through to GML
@@ -259,9 +267,17 @@ export function createWfsVectorSource(
                     isGml32,
                 });
             }
+            success?.(features);
         } catch (err) {
             console.error('WFS loader error', err);
+            failure?.();
         }
+    };
+
+    // Use the callbacks and return nothing. From ol 10.9 a returned promise must resolve to the
+    // features, which ol then adds itself; ol 10.8 ignores the return value.
+    source.setLoader((extent, _resolution, proj, success, failure) => {
+        void load(extent, proj, success, failure);
     });
 
     return source;
