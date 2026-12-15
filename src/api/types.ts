@@ -128,10 +128,10 @@ export interface WFSDefOptions {
     srsName?: string;           // CRS used in requests to the server (default = view projection). Features are converted to the view projection
     outputFormat?: string;      // 'application/json' preferred, else GML
     geometryName?: string;      // optional; if unknown, we can infer via DescribeFeatureType later
-    maxFeatures?: number;       // per request (server may cap)
+    maxFeatures?: number;       // per request (server may cap). Default 2000 for WFS 2.0.0 with 'bbox', otherwise no limit
     headers?: Record<string, string>; // auth etc.
     params?: Record<string, string | number>; // extra vendor params
-    strategy?: 'bbox' | 'all';  // default 'bbox'
+    strategy?: 'bbox' | 'all';  // load by map area, or everything once (default 'bbox')
     featureNS?: string;
     featureType?: string;
     minZoomToLoad?: number;     // optional min zoom to trigger loading
