@@ -168,13 +168,7 @@ export function toOlSource(def: SourceDef): OlSource {
         }
 
         case 'wfs': {
-            const o = def.options as WFSDefOptions;
-
-            // Choose the target projection for features (match the map’s view)
-            // If your engine always creates the view first, you can pass it down instead; here we default to srsName or EPSG:3857.
-            const viewProj = o.srsName ?? 'EPSG:3857';
-
-            return createWfsVectorSource(o, viewProj);
+            return createWfsVectorSource(def.options as WFSDefOptions);
         }
 
         case 'memory': {

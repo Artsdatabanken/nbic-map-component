@@ -125,7 +125,7 @@ export interface WFSDefOptions {
     url: string;                // e.g. https://wfs.nibio.no/cgi-bin/ar50_2
     typeName: string;           // WFS 1.1.0: typeName, WFS 2.0.0: typeNames (we’ll map)
     version?: '2.0.0' | '1.1.0';
-    srsName?: string;           // desired output CRS from server (default = view projection)
+    srsName?: string;           // CRS used in requests to the server (default = view projection). Features are converted to the view projection
     outputFormat?: string;      // 'application/json' preferred, else GML
     geometryName?: string;      // optional; if unknown, we can infer via DescribeFeatureType later
     maxFeatures?: number;       // per request (server may cap)
