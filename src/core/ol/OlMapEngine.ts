@@ -72,6 +72,7 @@ export function createOlEngine(events: Emitter<MapEventMap>): MapEngine {
                 zoom: init.zoom ?? 2,
                 minZoom: init.minZoom,
                 maxZoom: init.maxZoom,
+                enableRotation: init.enableRotation,
             });
 
             map = new OlMap({
