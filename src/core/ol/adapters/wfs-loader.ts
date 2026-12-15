@@ -9,8 +9,9 @@ import GML3 from 'ol/format/GML3';
 import type { Feature } from 'ol';
 import type { Geometry } from 'ol/geom';
 import type { Projection, ProjectionLike } from 'ol/proj';
-import { get as getProjection } from 'ol/proj';
-import { getWidth } from 'ol/extent';
+import { equivalent, get as getProjection, transformExtent } from 'ol/proj';
+import { getIntersection, getWidth, intersects } from 'ol/extent';
+import { mapBounds } from '../../projections';
 
 /** Optional loader gating (no `any`) */
 type ZoomGateOptions = {
@@ -40,6 +41,19 @@ function zoomGatedBboxStrategy(minZoom?: number) {
         }
         return bboxStrategy(extent, resolution);
     };
+}
+
+/**
+ * Convert a map extent to the projection the server uses.
+ * Clips to the area where the map projection is valid, and converts points along the edges and not only
+ * the corners. Otherwise the result can leave out visible areas, and ol would not request them again.
+ */
+function toServerExtent(extent: Extent, mapProj: Projection, serverProj: Projection): Extent {
+    if (equivalent(mapProj, serverProj)) return extent;
+
+    const valid = mapProj.getExtent() ?? mapBounds.find((m) => m.epsg === mapProj.getCode())?.extent;
+    const clipped = valid && intersects(extent, valid) ? getIntersection(extent, valid) : extent;
+    return transformExtent(clipped, mapProj, serverProj, 8);
 }
 
 /** Build a GetFeature URL for either JSON or GML */
@@ -155,10 +169,7 @@ async function describeFeatureTypeOnce(
 }
 
 /** Main: JSON→GML fallback + robust GML parsing; now with zoom-gated strategy and default count */
-export function createWfsVectorSource(
-    opts: WFSDefOptions & ZoomGateOptions,
-    viewProjection: ProjectionLike
-) {
+export function createWfsVectorSource(opts: WFSDefOptions & ZoomGateOptions) {
     const preferJson = !opts.outputFormat || /json/i.test(opts.outputFormat);
 
     const source = new VectorSource<Feature<Geometry>>({
@@ -172,10 +183,12 @@ export function createWfsVectorSource(
         success?: (features: Feature<Geometry>[]) => void,
         failure?: () => void
     ) => {
-        const srs = opts.srsName ?? String(proj ?? viewProjection);
+        const srs = opts.srsName ?? proj.getCode();
+        const serverProj = getProjection(srs);
 
         const tryOnce = async (fmt: 'json' | 'gml') => {
-            const url = buildGetFeatureUrl(opts, extent, srs, fmt);
+            if (!serverProj) throw new Error(`Unknown projection '${srs}' in srsName`);
+            const url = buildGetFeatureUrl(opts, toServerExtent(extent, proj, serverProj), srs, fmt);
             const resp = await fetch(url, { headers: opts.headers });
             const text = await resp.text();
             const ct = resp.headers.get('content-type') ?? '';
@@ -192,7 +205,7 @@ export function createWfsVectorSource(
                 if (r.ok && !looksXml && !notJsonCT) {
                     const features = new GeoJSON({
                         dataProjection: srs,
-                        featureProjection: String(proj ?? viewProjection),
+                        featureProjection: proj,
                     }).readFeatures(r.text);
                     source.addFeatures(features);
                     success?.(features);
@@ -243,7 +256,7 @@ export function createWfsVectorSource(
 
             let features = gml.readFeatures(xmlDoc, {
                 dataProjection: srs,
-                featureProjection: String(proj ?? viewProjection),
+                featureProjection: proj,
                 ...(dft.geometryName ? { geometryName: dft.geometryName } : {}),
             });
 
@@ -251,7 +264,7 @@ export function createWfsVectorSource(
                 const serialized = new XMLSerializer().serializeToString(xmlDoc);
                 features = gml.readFeatures(serialized, {
                     dataProjection: srs,
-                    featureProjection: String(proj ?? viewProjection),
+                    featureProjection: proj,
                     ...(dft.geometryName ? { geometryName: dft.geometryName } : {}),
                 });
             }
