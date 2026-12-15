@@ -1,7 +1,6 @@
 // src/core/projections.ts
 import proj4 from 'proj4';
 import { register } from 'ol/proj/proj4';
-import { get as getProjection } from 'ol/proj';
 
 // Minimal defs (same idea as your Angular code)
 proj4.defs('EPSG:25833', '+proj=utm +zone=33 +ellps=GRS80 +units=m +no_defs +type=crs');
@@ -20,20 +19,6 @@ export const extentGeographic = [-180, -90, 180, 90];
 export const extentGoogle = [
     -20037508.34, -20037508.34, 20037508.34, 20037508.34
 ];
-
-const byEpsg: Record<string, [number, number, number, number]> = {
-    'EPSG:25832': extent32,
-    'EPSG:25833': extent33,
-    'EPSG:25835': extent35,
-    'EPSG:3857': [-20037508.34, -20037508.34, 20037508.34, 20037508.34],
-};
-
-export function ensureProjectionExtent(epsg: string, custom?: [number, number, number, number]) {
-    const p = getProjection(epsg);
-    if (!p) return;
-    if (custom) { p.setExtent(custom); return; }
-    if (!p.getExtent() && byEpsg[epsg]) p.setExtent(byEpsg[epsg]);
-}
 
 export const mapBounds = [
     {
