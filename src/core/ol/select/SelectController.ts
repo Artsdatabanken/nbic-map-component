@@ -17,7 +17,7 @@ export class SelectController {
     private map?: OlMap;
 
     private selected: Selection | null = null;
-    private selectedPrevStyle: StyleLike | undefined = undefined;
+    private selectedPrevStyle: StyleLike | null | undefined = undefined;
     private selectedPrevNbicStyle: unknown = undefined;
 
     constructor(private events: Emitter<MapEventMap>) { }

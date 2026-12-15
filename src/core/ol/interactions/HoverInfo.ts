@@ -71,6 +71,8 @@ export class HoverInfoController {
         if (this.viewportLeaveHandler) return;
 
         const vp = this.map.getViewport();
+        if (!vp) return;
+
         this.viewportLeaveHandler = () => {
             if (this.lastHoverKey != null) this.clearHover();
         };
@@ -85,8 +87,8 @@ export class HoverInfoController {
         if (!this.viewportLeaveHandler) return;
 
         const vp = this.map.getViewport();
-        vp.removeEventListener('pointerleave', this.viewportLeaveHandler);
-        vp.removeEventListener('mouseleave', this.viewportLeaveHandler);
+        vp?.removeEventListener('pointerleave', this.viewportLeaveHandler);
+        vp?.removeEventListener('mouseleave', this.viewportLeaveHandler);
 
         this.viewportLeaveHandler = null;
     }

@@ -160,7 +160,7 @@ export function toOlSource(def: SourceDef): OlSource {
             if (opts.url) {                
                 return new VectorSource<Feature<Geometry>>({
                     url: opts.url,
-                    format: new GeoJSON({ dataProjection: opts.dataProjection, featureProjection: opts.featureProjection }),
+                    format: new GeoJSON<Feature<Geometry>>({ dataProjection: opts.dataProjection, featureProjection: opts.featureProjection }),
                 });
             }
 
